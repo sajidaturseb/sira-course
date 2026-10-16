@@ -76,6 +76,22 @@
     const article = $('lessonReading');
     article.replaceChildren();
     if (reading) {
+      const splitForDisplay = text => {
+        if (text.length <= 400) return [text];
+        const sentences = text.split(/(?<=[.!?…])\s+(?=[«“„А-ЯӘӨҮҖҢҺA-Z])/u);
+        const pieces = sentences.flatMap(sentence => sentence.length > 520 ? sentence.split(/(?<=;)\s+/u) : [sentence]);
+        const chunks = [];
+        let chunk = '';
+        for (const piece of pieces) {
+          if (chunk && chunk.length + piece.length + 1 > 390) {
+            chunks.push(chunk);
+            chunk = '';
+          }
+          chunk = chunk ? `${chunk} ${piece}` : piece;
+        }
+        if (chunk) chunks.push(chunk);
+        return chunks;
+      };
       reading.paragraphs.forEach((source, index) => {
         const colon = source.indexOf(':');
         const titled = colon > 0 && colon <= 105 && !/[.!?]/.test(source.slice(0, colon));
@@ -86,20 +102,21 @@
           article.append(introduction);
           return;
         }
-        const block = document.createElement('section');
-        block.className = `reading-block ${index % 2 ? 'warm' : 'blue'}`;
-        if (titled) {
-          const heading = document.createElement('h2');
-          heading.textContent = source.slice(0, colon).trim();
-          block.append(heading);
-        }
         const body = source.slice(titled ? colon + 1 : 0).trim();
-        if (body) {
+        const chunks = splitForDisplay(body);
+        chunks.forEach((part, partIndex) => {
+          const block = document.createElement('section');
+          block.className = `reading-block ${['blue', 'warm', 'sage'][(index + partIndex) % 3]}`;
+          if (titled && partIndex === 0) {
+            const heading = document.createElement('h2');
+            heading.textContent = source.slice(0, colon).trim();
+            block.append(heading);
+          }
           const paragraph = document.createElement('p');
-          paragraph.textContent = body;
+          paragraph.textContent = part;
           block.append(paragraph);
-        }
-        article.append(block);
+          article.append(block);
+        });
       });
     }
     if (byNumber.has(requested)) {
