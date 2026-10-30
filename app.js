@@ -4,6 +4,8 @@
   const lessons = Array.isArray(window.COURSE_DATA) ? window.COURSE_DATA : [];
   const byNumber = new Map(lessons.map(lesson => [lesson.n, lesson]));
   const params = new URLSearchParams(location.search);
+  const ru = window.SIRA_LANG === 'ru';
+  const tr = (tt, russian) => ru ? russian : tt;
   const requested = Number(params.get('lesson'));
   let current = byNumber.get(requested) || lessons[0];
   let reviewIndex = 0;
@@ -16,7 +18,7 @@
   let sent = false;
   let sending = false;
   const resultsEndpoint = 'https://kxwhwmxzmtvueksyayvz.supabase.co/functions/v1/submit-sira-quiz';
-  const localPreview = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  const localPreview = location.protocol === 'file:' || ['127.0.0.1', 'localhost'].includes(location.hostname);
   const $ = id => document.getElementById(id);
   function fillGroupSelect(id, placeholder) {
     const select = $(id);
@@ -33,8 +35,11 @@
   }
   const screens = ['home', 'intro', 'review', 'identity', 'quiz', 'result'];
   const stageNames = {
-    intro: 'Дәрес белән танышу', review: 'Сораулар аша кабатлау',
-    identity: 'Укучы турында мәгълүмат', quiz: 'Белемне тикшерү', result: 'Дәрес тәмам'
+    intro: tr('Дәрес белән танышу', 'Знакомство с уроком'),
+    review: tr('Сораулар аша кабатлау', 'Повторение по вопросам'),
+    identity: tr('Укучы турында мәгълүмат', 'Данные ученика'),
+    quiz: tr('Белемне тикшерү', 'Проверка знаний'),
+    result: tr('Дәрес тәмам', 'Урок завершён')
   };
 
   function show(screen) {
@@ -54,7 +59,7 @@
     lessons.forEach(lesson => {
       const link = document.createElement('a');
       link.className = 'card';
-      link.href = `?lesson=${lesson.n}`;
+      link.href = `?lesson=${lesson.n}${ru ? '&lang=ru' : ''}`;
       const number = document.createElement('span');
       number.className = 'number';
       number.textContent = lesson.n;
@@ -121,8 +126,8 @@
       });
     }
     if (byNumber.has(requested)) {
-      document.title = `${current.n} нче дәрес — Сира`;
-      $('coursePill').textContent = `${current.n} нче дәрес`;
+      document.title = tr(`${current.n} нче дәрес — Сира`, `Урок ${current.n} — Сира`);
+      $('coursePill').textContent = tr(`${current.n} нче дәрес`, `Урок ${current.n}`);
     }
   }
 
@@ -130,6 +135,7 @@
     const url = new URL(location.href);
     url.search = '';
     url.searchParams.set('lesson', $('teacherLesson').value);
+    if (ru) url.searchParams.set('lang', 'ru');
     const group = $('teacherGroup').value.trim();
     if (group) url.searchParams.set('group', group);
     return url.toString();
@@ -159,7 +165,9 @@
     $('reviewAnswer').classList.add('hidden');
     $('showAnswerBtn').classList.remove('hidden');
     $('nextReviewBtn').classList.add('hidden');
-    $('nextReviewBtn').textContent = reviewIndex === current.study.length - 1 ? 'Тестка әзерләнергә' : 'Киләсе сорау';
+    $('nextReviewBtn').textContent = reviewIndex === current.study.length - 1
+      ? tr('Тестка әзерләнергә', 'Перейти к тесту')
+      : tr('Киләсе сорау', 'Следующий вопрос');
   }
 
   function renderQuiz() {
@@ -170,8 +178,8 @@
     $('quizOptions').replaceChildren();
     $('quizOptions').classList.toggle('hidden', isOpen);
     $('openWrap').classList.toggle('hidden', !isOpen);
-    $('quizEyebrow').textContent = isOpen ? 'Ачык бирем · 7 / 7' : `Тест · ${quizIndex + 1} / ${current.questions.length}`;
-    $('nextQuizBtn').textContent = isOpen ? 'Дәресне тәмамларга' : 'Тикшерергә';
+    $('quizEyebrow').textContent = isOpen ? tr('Ачык бирем · 7 / 7', 'Открытое задание · 7 / 7') : `Тест · ${quizIndex + 1} / ${current.questions.length}`;
+    $('nextQuizBtn').textContent = isOpen ? tr('Дәресне тәмамларга', 'Завершить урок') : tr('Тикшерергә', 'Проверить');
     if (isOpen) {
       $('quizQuestion').textContent = current.open;
       $('openAnswer').value = openText;
@@ -188,7 +196,7 @@
       input.value = String(index);
       const letter = document.createElement('span');
       letter.className = 'letter';
-      letter.textContent = ['А', 'Ә', 'Б'][index];
+      letter.textContent = (ru ? ['А', 'Б', 'В'] : ['А', 'Ә', 'Б'])[index];
       const text = document.createElement('span');
       text.textContent = answer;
       label.append(input, letter, text);
@@ -199,7 +207,7 @@
   function finish() {
     const right = current.questions.map((question, index) => Number(quizAnswers[index] === question.a));
     $('scoreText').textContent = `${right.reduce((a, b) => a + b, 0)} / ${current.questions.length}`;
-    $('resultText').textContent = `${$('studentName').value.trim()} · ${$('studentGroup').value.trim()}. Җавапларны карап, дәресне кабат үтәргә мөмкин.`;
+    $('resultText').textContent = `${$('studentName').value.trim()} · ${$('studentGroup').value.trim()}. ${tr('Җавапларны карап, дәресне кабат үтәргә мөмкин.', 'Вы можете посмотреть ответы и пройти урок ещё раз.')}`;
     $('openPreview').textContent = openText;
     $('sendResultBtn').classList.add('hidden');
     $('sendInstruction').textContent = '';
@@ -207,7 +215,7 @@
     $('resultSendNote').textContent = '';
     show('result');
     if (localPreview) {
-      $('sendInstruction').textContent = 'Бу — карау өчен үрнәк. Әлегә нәтиҗә укытучы журналына җибәрелми.';
+      $('sendInstruction').textContent = tr('Бу — карау өчен үрнәк. Әлегә нәтиҗә укытучы журналына җибәрелми.', 'Это предварительный просмотр. Результат не отправляется в журнал преподавателя.');
       $('sendInstruction').classList.remove('hidden');
     } else {
       void sendResult();
@@ -215,7 +223,7 @@
   }
 
   if (!current || lessons.length !== 25) {
-    document.querySelector('main').textContent = 'Дәрес мәгълүматларын йөкләп булмады.';
+    document.querySelector('main').textContent = tr('Дәрес мәгълүматларын йөкләп булмады.', 'Не удалось загрузить данные урока.');
     return;
   }
   setupHome();
@@ -229,7 +237,9 @@
 
   $('copyLinkBtn').addEventListener('click', async () => {
     const copied = await copyText(lessonUrl(), $('teacherLink'));
-    $('copyNote').textContent = copied ? 'Сылтама күчереп алынды.' : 'Сылтаманы астагы юлдан күчереп алыгыз.';
+    $('copyNote').textContent = copied
+      ? tr('Сылтама күчереп алынды.', 'Ссылка скопирована.')
+      : tr('Сылтаманы астагы юлдан күчереп алыгыз.', 'Скопируйте ссылку из поля ниже.');
   });
   for (const id of ['teacherLesson', 'teacherGroup']) {
     $(id).addEventListener('change', () => {
@@ -249,7 +259,7 @@
   });
   $('startTestBtn').addEventListener('click', () => {
     if (!$('studentName').value.trim() || !$('studentGroup').value.trim()) {
-      $('identityError').textContent = 'Исем-фамилияне языгыз һәм группаны сайлагыз.';
+      $('identityError').textContent = tr('Исем-фамилияне языгыз һәм группаны сайлагыз.', 'Укажите имя и фамилию и выберите группу.');
       $('identityError').classList.remove('hidden');
       return;
     }
@@ -268,7 +278,7 @@
       if (checked) { quizIndex++; renderQuiz(); window.scrollTo(0, 0); return; }
       const chosen = document.querySelector('input[name="choice"]:checked');
       if (!chosen) {
-        $('quizError').textContent = 'Бер җавапны сайлагыз.';
+        $('quizError').textContent = tr('Бер җавапны сайлагыз.', 'Выберите один ответ.');
         $('quizError').classList.remove('hidden');
         return;
       }
@@ -284,15 +294,15 @@
         if (index === selected && !correct) option.classList.add('wrong');
       });
       $('quizFeedback').className = `feedback ${correct ? 'right' : 'wrong'}`;
-      $('feedbackTitle').textContent = correct ? 'Дөрес җавап!' : 'Бу җавап дөрес түгел.';
-      $('feedbackText').textContent = `Дөрес җавап: ${item.o[item.a]}`;
+      $('feedbackTitle').textContent = correct ? tr('Дөрес җавап!', 'Верно!') : tr('Бу җавап дөрес түгел.', 'Этот ответ неверный.');
+      $('feedbackText').textContent = `${tr('Дөрес җавап', 'Правильный ответ')}: ${item.o[item.a]}`;
       $('quizError').classList.add('hidden');
-      $('nextQuizBtn').textContent = 'Алга';
+      $('nextQuizBtn').textContent = tr('Алга', 'Далее');
       return;
     }
     openText = $('openAnswer').value.trim();
     if (!openText) {
-      $('quizError').textContent = 'Ачык биремгә җавап языгыз.';
+      $('quizError').textContent = tr('Ачык биремгә җавап языгыз.', 'Напишите ответ на открытое задание.');
       $('quizError').classList.remove('hidden');
       return;
     }
@@ -313,7 +323,7 @@
       studentName: $('studentName').value.trim(),
       group: $('studentGroup').value.trim(),
       lessonId: current.n,
-      lessonTitle: current.title,
+      lessonTitle: window.SIRA_TT_TITLES.get(current.n) || current.title,
       score,
       total: current.questions.length,
       durationSeconds: Math.min(86400, Math.max(1, Math.round((Date.now() - startedAt) / 1000))),
@@ -336,14 +346,14 @@
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || 'send_failed');
       sent = true;
-      $('sendInstruction').textContent = 'Эшегез укытучы журналына теркәлде.';
+      $('sendInstruction').textContent = tr('Эшегез укытучы журналына теркәлде.', 'Ваша работа записана в журнале преподавателя.');
       $('sendInstruction').classList.remove('hidden');
       $('resultSendNote').textContent = '';
     } catch {
       button.disabled = false;
-      button.textContent = 'Кабат җибәрергә';
+      button.textContent = tr('Кабат җибәрергә', 'Отправить ещё раз');
       button.classList.remove('hidden');
-      $('sendInstruction').textContent = 'Эшегез журналга теркәлмәде. Кабат җибәрергә кирәк.';
+      $('sendInstruction').textContent = tr('Эшегез журналга теркәлмәде. Кабат җибәрергә кирәк.', 'Работа не записана в журнале. Отправьте ещё раз.');
       $('sendInstruction').classList.remove('hidden');
       $('resultSendNote').textContent = '';
     } finally {
@@ -352,7 +362,7 @@
   }
   $('sendResultBtn').addEventListener('click', sendResult);
   $('retryBtn').addEventListener('click', () => {
-    if (!sent && !confirm('Нәтиҗә әле укытучыга җибәрелмәде. Чыннан да кабат үтәргәме?')) return;
+    if (!sent && !confirm(tr('Нәтиҗә әле укытучыга җибәрелмәде. Чыннан да кабат үтәргәме?', 'Результат ещё не записан в журнале. Действительно пройти урок заново?'))) return;
     reviewIndex = quizIndex = 0;
     quizAnswers = [];
     openText = '';
